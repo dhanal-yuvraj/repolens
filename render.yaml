@@ -1,0 +1,34 @@
+# Render Blueprint for the RepoLens API (Express backend).
+# Render dashboard -> New -> Blueprint -> pick this repo.
+# Values marked "sync: false" are asked for once in the dashboard and never stored in git.
+services:
+  - type: web
+    name: repolens-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # MongoDB Atlas connection string, e.g. mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/repolens?retryWrites=true&w=majority
+      - key: MONGO_URI
+        sync: false
+      # Render generates a random secret on first deploy.
+      - key: JWT_SECRET
+        generateValue: true
+      # Your Vercel URL, e.g. https://repolens.vercel.app (no trailing slash)
+      - key: CORS_ORIGINS
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      # Browser -> Vercel -> Render proxy -> API. Check the "ip" field in the logs after deploying.
+      - key: TRUST_PROXY
+        value: "2"
+      # Optional: leave empty if you don't have them.
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
