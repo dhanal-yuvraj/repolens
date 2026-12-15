@@ -1,0 +1,131 @@
+{
+  "base": "http://localhost:8080",
+  "date": "2026-12-15T10:10:58.630Z",
+  "node": "v22.15.0",
+  "scenarios": {
+    "health": "Liveness endpoint (no DB, no rate limit)",
+    "analysis-cached": "Full analysis served from the MongoDB cache, through rate limiters"
+  },
+  "results": [
+    {
+      "scenario": "health",
+      "connections": 10,
+      "durationSec": 10,
+      "requests": 4407,
+      "rpsAvg": 441,
+      "latencyAvgMs": 22.18,
+      "latencyP50Ms": 19,
+      "latencyP90Ms": 34,
+      "latencyP97_5Ms": 45,
+      "latencyP99Ms": 55,
+      "latencyMaxMs": 147,
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0,
+      "errorRatePct": 0,
+      "statusCodes": {
+        "200": 4407
+      }
+    },
+    {
+      "scenario": "health",
+      "connections": 25,
+      "durationSec": 10,
+      "requests": 4848,
+      "rpsAvg": 485,
+      "latencyAvgMs": 50.99,
+      "latencyP50Ms": 47,
+      "latencyP90Ms": 63,
+      "latencyP97_5Ms": 95,
+      "latencyP99Ms": 108,
+      "latencyMaxMs": 590,
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0,
+      "errorRatePct": 0,
+      "statusCodes": {
+        "200": 4848
+      }
+    },
+    {
+      "scenario": "health",
+      "connections": 50,
+      "durationSec": 10,
+      "requests": 4865,
+      "rpsAvg": 487,
+      "latencyAvgMs": 101.93,
+      "latencyP50Ms": 94,
+      "latencyP90Ms": 118,
+      "latencyP97_5Ms": 180,
+      "latencyP99Ms": 218,
+      "latencyMaxMs": 2165,
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0,
+      "errorRatePct": 0,
+      "statusCodes": {
+        "200": 4865
+      }
+    },
+    {
+      "scenario": "analysis-cached",
+      "connections": 10,
+      "durationSec": 10,
+      "requests": 1043,
+      "rpsAvg": 104,
+      "latencyAvgMs": 95.46,
+      "latencyP50Ms": 93,
+      "latencyP90Ms": 117,
+      "latencyP97_5Ms": 138,
+      "latencyP99Ms": 161,
+      "latencyMaxMs": 326,
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0,
+      "errorRatePct": 0,
+      "statusCodes": {
+        "200": 1043
+      }
+    },
+    {
+      "scenario": "analysis-cached",
+      "connections": 25,
+      "durationSec": 10,
+      "requests": 1147,
+      "rpsAvg": 115,
+      "latencyAvgMs": 216.22,
+      "latencyP50Ms": 210,
+      "latencyP90Ms": 255,
+      "latencyP97_5Ms": 286,
+      "latencyP99Ms": 417,
+      "latencyMaxMs": 994,
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0,
+      "errorRatePct": 0,
+      "statusCodes": {
+        "200": 1147
+      }
+    },
+    {
+      "scenario": "analysis-cached",
+      "connections": 50,
+      "durationSec": 10,
+      "requests": 1111,
+      "rpsAvg": 111,
+      "latencyAvgMs": 441.02,
+      "latencyP50Ms": 415,
+      "latencyP90Ms": 471,
+      "latencyP97_5Ms": 1003,
+      "latencyP99Ms": 2058,
+      "latencyMaxMs": 2833,
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 0,
+      "errorRatePct": 0,
+      "statusCodes": {
+        "200": 1111
+      }
+    }
+  ]
+}

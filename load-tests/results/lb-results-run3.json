@@ -1,0 +1,89 @@
+{
+  "base": "http://localhost:8080",
+  "startedAt": "2026-12-15T10:02:47.647Z",
+  "checks": [
+    {
+      "name": "NGINX routes requests to both API instances",
+      "pass": true,
+      "details": {
+        "requests": 30,
+        "distribution": {
+          "api2": 15,
+          "api1": 15
+        }
+      }
+    },
+    {
+      "name": "Session created on one instance is valid on both (shared MongoDB, stateless JWT)",
+      "pass": true,
+      "details": {
+        "registeredOn": "api2",
+        "meServedBy": {
+          "api1": 6,
+          "api2": 6
+        }
+      }
+    },
+    {
+      "name": "Analysis rate limit is shared across instances (MongoDB-backed limiter)",
+      "pass": true,
+      "details": {
+        "limitHeader": 10,
+        "remainingBeforeTest": 10,
+        "accepted": 10,
+        "rejected429": 3,
+        "acceptedBy": {
+          "api1": 5,
+          "api2": 5
+        },
+        "rejectedBy": {
+          "api1": 2,
+          "api2": 1
+        },
+        "retryAfter": "900"
+      }
+    },
+    {
+      "name": "Failover under concurrent load: requests during/after stopping api1",
+      "pass": true,
+      "details": {
+        "totalRequests": 9859,
+        "requestsAfterStopCommand": 9324,
+        "statuses": {
+          "200": 9324
+        },
+        "servedBy": {
+          "api2": 8307,
+          "api1": 1017
+        },
+        "nonSuccess": 0,
+        "maxLatencyMs": 97,
+        "stopCommandDurationMs": 13192
+      }
+    },
+    {
+      "name": "With api1 stopped, all requests succeed via api2",
+      "pass": true,
+      "details": {
+        "statuses": {
+          "200": 20
+        },
+        "servedBy": {
+          "api2": 20
+        }
+      }
+    },
+    {
+      "name": "After restarting api1, traffic is balanced across both again",
+      "pass": true,
+      "details": {
+        "distribution": {
+          "api1": 10,
+          "api2": 10
+        }
+      }
+    }
+  ],
+  "finishedAt": "2026-12-15T10:03:23.965Z",
+  "passed": true
+}

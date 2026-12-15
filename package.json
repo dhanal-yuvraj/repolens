@@ -1,0 +1,38 @@
+{
+  "name": "repolens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RepoLens - GitHub Repository Analyzer (React + Express + MongoDB)",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm start -w server",
+    "test": "npm run test:server && npm run test:client",
+    "test:server": "npm test -w server",
+    "test:client": "npm test -w client",
+    "test:e2e": "playwright test --config e2e/playwright.config.js",
+    "test:load": "node load-tests/run-load-test.js",
+    "test:lb": "node scripts/lb-test.js",
+    "mock:upstream": "node tools/mock-upstream/server.js",
+    "lint": "eslint .",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "autocannon": "^9.0.0",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0"
+  }
+}

@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+.git
+e2e/test-results
+e2e/report
+load-tests/results
+docs

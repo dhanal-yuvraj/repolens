@@ -1,0 +1,31 @@
+{
+  "base": "http://localhost:8080",
+  "date": "2026-12-15T10:12:03.989Z",
+  "node": "v22.15.0",
+  "scenarios": {
+    "analysis-cached": "Full analysis served from the MongoDB cache, through rate limiters"
+  },
+  "results": [
+    {
+      "scenario": "analysis-cached",
+      "connections": 50,
+      "durationSec": 5,
+      "requests": 726,
+      "rpsAvg": 145,
+      "latencyAvgMs": 337.67,
+      "latencyP50Ms": 287,
+      "latencyP90Ms": 473,
+      "latencyP97_5Ms": 1090,
+      "latencyP99Ms": 1343,
+      "latencyMaxMs": 1650,
+      "errors": 0,
+      "timeouts": 0,
+      "non2xx": 707,
+      "errorRatePct": 97.38,
+      "statusCodes": {
+        "200": 19,
+        "429": 707
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# Test overlay: replaces GitHub and Gemini with the local mock upstream so
+# load-balancer and load tests never hit real external APIs.
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+services:
+  mock-upstream:
+    image: node:22-alpine
+    networks: [edge]
+    working_dir: /mock
+    volumes:
+      - ./tools/mock-upstream:/mock:ro
+    command: ["node", "server.js"]
+    environment:
+      MOCK_PORT: "4010"
+      MOCK_LATENCY_MS: ${MOCK_LATENCY_MS:-20}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4010/__health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    ports:
+      - "127.0.0.1:4010:4010"
+
+  api1:
+    depends_on:
+      mock-upstream:
+        condition: service_healthy
+    environment:
+      GITHUB_API_BASE_URL: http://mock-upstream:4010
+      GEMINI_API_BASE_URL: http://mock-upstream:4010
+      GEMINI_API_KEY: test-key-for-mock
+      EXPOSE_INSTANCE_ID: "true"
+      # The mock speaks plain HTTP inside the compose network.
+      ALLOW_INSECURE_UPSTREAM: "true"
+
+  api2:
+    depends_on:
+      mock-upstream:
+        condition: service_healthy
+    environment:
+      GITHUB_API_BASE_URL: http://mock-upstream:4010
+      GEMINI_API_BASE_URL: http://mock-upstream:4010
+      GEMINI_API_KEY: test-key-for-mock
+      EXPOSE_INSTANCE_ID: "true"
+      # The mock speaks plain HTTP inside the compose network.
+      ALLOW_INSECURE_UPSTREAM: "true"
