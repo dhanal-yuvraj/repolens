@@ -97,14 +97,39 @@ function buildPrompt(analysis, action, maxChars) {
   };
 }
 
+const MAX_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 1500;
+const MIN_RETRY_BUDGET_MS = 10000;
+
 function createGeminiService({ config, logger, fetchImpl = (...args) => fetch(...args) }) {
   const { apiKey, apiBaseUrl, model, timeoutMs } = config.gemini;
   const isConfigured = Boolean(apiKey) && MODEL_RE.test(model);
 
+  /**
+   * One Gemini call, retried once when Gemini itself reports a transient overload
+   * (500/503, e.g. "model is experiencing high demand" — these come back within a
+   * few seconds). Both attempts share one overall deadline of `timeoutMs`, so the
+   * total wait never exceeds it. Timeouts and 4xx errors are not retried.
+   */
   async function generate(prompt) {
     if (!isConfigured) {
       throw new AppError(503, 'AI_NOT_CONFIGURED', 'AI features are not configured on this server.');
     }
+    const deadline = Date.now() + timeoutMs;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await generateOnce(prompt, deadline - Date.now());
+      } catch (err) {
+        const remaining = deadline - Date.now();
+        const transient = err.code === 'AI_UNAVAILABLE' && err.upstreamStatus >= 500;
+        if (!transient || attempt >= MAX_ATTEMPTS || remaining < MIN_RETRY_BUDGET_MS) throw err;
+        logger.warn('Gemini overloaded, retrying once', { status: err.upstreamStatus });
+        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+      }
+    }
+  }
+
+  async function generateOnce(prompt, budgetMs) {
     const url = `${apiBaseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     let response;
     try {
@@ -112,7 +137,7 @@ function createGeminiService({ config, logger, fetchImpl = (...args) => fetch(..
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(Math.max(1, budgetMs)),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -144,7 +169,9 @@ function createGeminiService({ config, logger, fetchImpl = (...args) => fetch(..
       if (status === 400 || status === 401 || status === 403 || status === 404) {
         throw new AppError(503, 'AI_CONFIG_ERROR', 'The AI service is not correctly configured on this server.');
       }
-      throw new AppError(502, 'AI_UNAVAILABLE', 'The AI service is currently unavailable.');
+      const unavailable = new AppError(502, 'AI_UNAVAILABLE', 'The AI service is busy or unavailable. Please try again in a minute.', { retryAfterSec: 30 });
+      unavailable.upstreamStatus = status;
+      throw unavailable;
     }
 
     if (body?.promptFeedback?.blockReason) {

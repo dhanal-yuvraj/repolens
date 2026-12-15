@@ -3,6 +3,7 @@
 ## 1. How the review was done
 
 - **Lead self-review** while building (threat model below).
+- Later change (Gemini model/timeout/retry, TEST_REPORT §7a) was not re-reviewed by the independent agents; it adds no new input paths: the key stays server-side in a header, and the retry reuses the same request.
 - **Two independent reviews** by separate Claude subagents, run on 2026-12-15: one focused on security, one on QA/architecture/correctness. Each got the code and the original requirements, not the lead's conclusions, and reported findings with file references. Both agents were automated reviewers of the same model family as the lead; **no human security review has taken place**.
 - Every finding was triaged below as **fixed** (with a regression test where testable), **accepted** (documented risk), or **deployment** (an operator's responsibility).
 - Tooling: `npm audit --omit=dev` → **0 vulnerabilities** in `server/` and `client/`. The full audit (dev dependencies included) reports a moderate advisory in `glob` pulled in by Jest; it affects only the test toolchain (CLI usage), not the shipped app.

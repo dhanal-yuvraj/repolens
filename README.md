@@ -102,8 +102,8 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 | `GITHUB_TOKEN` | – | Optional; 60 → 5,000 GitHub requests/hour |
 | `GITHUB_TIMEOUT_MS` / `GITHUB_MAX_RETRIES` / `GITHUB_MAX_CONCURRENCY` | `10000` / `2` / `8` | |
 | `GEMINI_API_KEY` | – | Optional; enables the AI assistant |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Any `generateContent` model id |
-| `GEMINI_TIMEOUT_MS` / `GEMINI_MAX_INPUT_CHARS` | `30000` / `24000` | |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Any `generateContent` model id |
+| `GEMINI_TIMEOUT_MS` / `GEMINI_MAX_INPUT_CHARS` | `75000` / `24000` | Overall deadline incl. one retry on Gemini 500/503 overload. Keep below the frontend (90 s) and NGINX (95 s) timeouts |
 | `CACHE_TTL_SEC` / `CACHE_STALE_RETENTION_SEC` / `AI_CACHE_TTL_SEC` | `1800` / `604800` / `86400` | |
 | `RATE_LIMIT_<NAME>_POINTS` / `_DURATION_SEC` | see below | `GENERAL` 100/900, `ANALYSIS` 20/900, `AI` 5/60, `AUTH` 5/900, `LOGIN_ACCOUNT` 10/900 (failed logins per email), `MUTATION` 60/900 |
 | `SHUTDOWN_TIMEOUT_MS` / `SHUTDOWN_DRAIN_MS` | `10000` / `0` | Drain delay after closing the listener on SIGTERM; Compose sets 7000 (see §15) |

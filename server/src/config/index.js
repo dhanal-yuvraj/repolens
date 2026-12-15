@@ -123,8 +123,10 @@ function loadConfig(env = process.env) {
     gemini: {
       apiKey: str(env, 'GEMINI_API_KEY'),
       apiBaseUrl: geminiApiBaseUrl,
-      model: str(env, 'GEMINI_MODEL', 'gemini-2.5-flash'),
-      timeoutMs: int(env, 'GEMINI_TIMEOUT_MS', 30000, { min: 1000 }),
+      model: str(env, 'GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+      // Measured 2026-12-15 on a full repository prompt: gemini-3.5-flash took 22–88 s under
+      // load, gemini-3.5-flash-lite ~3 s. The deadline covers one retry on 500/503.
+      timeoutMs: int(env, 'GEMINI_TIMEOUT_MS', 75000, { min: 1000 }),
       maxInputChars: int(env, 'GEMINI_MAX_INPUT_CHARS', 24000, { min: 2000 }),
       cacheTtlSec: int(env, 'AI_CACHE_TTL_SEC', 60 * 60 * 24, { min: 0 }),
     },

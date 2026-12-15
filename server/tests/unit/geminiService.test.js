@@ -61,6 +61,39 @@ describe('geminiService', () => {
   });
 });
 
+describe('geminiService retries', () => {
+  const ok = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'fine' }] }, finishReason: 'STOP' }] }), { status: 200 });
+  const busy = () => new Response(JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'high demand' } }), { status: 503 });
+
+  test('retries once when Gemini is overloaded (503) and then succeeds', async () => {
+    const fetchImpl = jest.fn().mockResolvedValueOnce(busy()).mockResolvedValueOnce(ok());
+    const g = createGeminiService({ config: testConfig({ GEMINI_API_KEY: 'k' }), logger, fetchImpl });
+    await expect(g.generate('p')).resolves.toMatchObject({ text: 'fine' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  test('gives up after the second overload with a clear retryable error', async () => {
+    const fetchImpl = jest.fn().mockImplementation(async () => busy());
+    const g = createGeminiService({ config: testConfig({ GEMINI_API_KEY: 'k' }), logger, fetchImpl });
+    await expect(g.generate('p')).rejects.toMatchObject({ code: 'AI_UNAVAILABLE', status: 502, retryAfterSec: 30 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  test('does not retry configuration errors (4xx)', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(new Response('{}', { status: 404 }));
+    const g = createGeminiService({ config: testConfig({ GEMINI_API_KEY: 'k' }), logger, fetchImpl });
+    await expect(g.generate('p')).rejects.toMatchObject({ code: 'AI_CONFIG_ERROR' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not retry when too little of the deadline is left', async () => {
+    const fetchImpl = jest.fn().mockImplementation(async () => busy());
+    const g = createGeminiService({ config: testConfig({ GEMINI_API_KEY: 'k', GEMINI_TIMEOUT_MS: '5000' }), logger, fetchImpl });
+    await expect(g.generate('p')).rejects.toMatchObject({ code: 'AI_UNAVAILABLE' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('buildPrompt', () => {
   test('wraps untrusted repository data in a random boundary', () => {
     const a = buildPrompt(analysis, 'explain', 5000);

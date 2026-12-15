@@ -151,7 +151,8 @@ All responses: `{ success: true, data, message }` or `{ success: false, message,
 * Input bounded by `GEMINI_MAX_INPUT_CHARS` (metadata, ≤3-level tree paths, 15 commit titles, README excerpt).
 * Prompt-injection defence: a fixed system instruction declares repository content untrusted; repository data is wrapped between a **random per-request boundary** that repository content cannot predict or close; the task is restated after the data. Output is rendered as Markdown in a **restricted** mode: raw HTML disabled, images never loaded (shown as `[image: alt]`, so a manipulated answer cannot beacon to a third party), and only `https://github.com` links are clickable (other URLs are shown as plain text). It is labelled as AI-generated and unverified.
 * AI answers computed from an analysis that had failed sections (warnings) or stale data are cached for at most 5 minutes instead of `AI_CACHE_TTL_SEC`.
-* Errors: missing key → `AI_NOT_CONFIGURED` (UI shows a configuration state), 429 → `AI_QUOTA_EXCEEDED`, 400/401/403/404 → `AI_CONFIG_ERROR`, timeouts → `AI_TIMEOUT`, blocked → `AI_BLOCKED`.
+* Errors: missing key → `AI_NOT_CONFIGURED` (UI shows a configuration state), 429 → `AI_QUOTA_EXCEEDED`, 400/401/403/404 → `AI_CONFIG_ERROR`, timeouts → `AI_TIMEOUT`, blocked → `AI_BLOCKED`, 500/503 → one retry, then `AI_UNAVAILABLE` (502, `Retry-After: 30`).
+* Model and deadline: default `gemini-3.5-flash-lite`, overall deadline `GEMINI_TIMEOUT_MS` = 75 s shared by both attempts. Chosen by measurement (TEST_REPORT §7a): `gemini-3.5-flash` took 22–88 s under load, flash-lite ~3 s.
 
 ## 11. Frontend
 

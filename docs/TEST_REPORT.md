@@ -18,20 +18,20 @@ All numbers below come from commands that were actually executed on 2026-12-15. 
 | Check | Command | Result |
 |---|---|---|
 | Lint (whole repo) | `npm run lint` | **clean** (0 errors, 0 warnings) |
-| Backend unit + integration | `npm run test:server` | **163 / 163 passed**, 13 suites |
+| Backend unit + integration | `npm run test:server` | **167 / 167 passed**, 13 suites (163 at first delivery + 4 Gemini retry tests) |
 | Frontend component tests | `npm run test:client` | **46 / 46 passed**, 5 files |
 | Production build | `npm run build` | **OK** (details §5) |
 | End-to-end | `PW_CHANNEL=msedge npm run test:e2e` | **10 / 10 passed** (52.9 s) |
 | Dependency audit (runtime) | `npm audit --omit=dev` in `server/` and `client/` | **0 vulnerabilities** in both |
-| Real GitHub smoke test | API against `api.github.com`, no token | **OK** (§7) |
+| Real GitHub smoke test | API against `api.github.com`, without and with a token | **OK** (§7) |
 | Docker Compose stack | `docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build` | all 5 containers **healthy** |
 | Load-balancer test | `npm run test:lb` | **6 / 6 checks passed in 10 / 10 consecutive runs** (§6) |
 | Load tests | `npm run test:load` | native 1 instance, Docker 1 instance, Docker 2 instances (§8) |
-| Real Gemini API | – | **not tested** (no key available; §9) |
+| Real Gemini API | all 5 AI actions through the API | **OK**, 3.0–5.0 s each with `gemini-3.5-flash-lite` (§7a) |
 
 ## 3. Backend tests (Jest + Supertest)
 
-13 suites, 163 tests, against a real local MongoDB. GitHub and Gemini are replaced by injected `fetch` mocks (tests only).
+13 suites, 167 tests, against a real local MongoDB. GitHub and Gemini are replaced by injected `fetch` mocks (tests only).
 
 - **Unit**: URL/owner/repo validation (SSRF-style URLs, credentials, ports, control characters, `%2e%2e`), config parsing (`TRUST_PROXY=true` rejected, JWT secret rules, HTTPS-only upstreams in production), GitHub client (fixed origin, retries only for network/5xx, rate-limit mapping), GitHub normalisers (avatar/host allowlists, README decoding and truncation), Gemini service (prompt boundary, error mapping).
 - **Integration**: health/ready; analysis (all sections, cache hit, expired cache refresh, stale fallback, partial failures, 404/empty repos, concurrent de-duplication); auth (cookie flags, bcrypt, logout revocation, NoSQL-injection attempts, expired/deleted-user tokens); saved repos and history (ownership scoping, pagination, idempotent save); rate limiting (headers, 429 + `Retry-After`, separate limiters, `X-Forwarded-For` ignored without trusted proxy, fail-closed); AI (not-configured state, caching, error mapping); security (CORS allowlist + same-origin, JSON-only mutations, body limits, helmet headers, oversized/malformed input).
@@ -97,6 +97,33 @@ Native API, no `GITHUB_TOKEN` (60 requests/hour):
 - `sindresorhus/is` → full analysis, 23 tree entries, 30 commits shown (100 sampled for activity), no warnings; second call served from cache.
 - `zeit/next.js` → GitHub answers with a 301; the client followed the same-origin redirect and returned **`vercel/next.js`**, tree capped at 5,000 entries, no warnings.
 - Earlier smoke test also confirmed: SSRF-style URL rejected (`NOT_GITHUB_URL`), rate-limit headers present, `/api/health` and `/api/ready` OK.
+- With a fine-grained `GITHUB_TOKEN` (public repositories, read-only) in `server/.env`: GitHub's `/rate_limit` returned a core limit of 5,000, and an analysis of `vitejs/vite` through RepoLens reported `meta.githubRateLimit.limit = 5000`.
+
+## 7a. Real Gemini API (added after the first delivery)
+
+Tested on 2026-12-15 with a real Gemini API key, the server started as `npm run dev` starts it (`node --env-file-if-exists=.env`).
+
+**Problems found and fixed:**
+
+1. The original default model `gemini-2.5-flash` is refused for new accounts (404: "no longer available to new users"). The models available to the key were listed via `GET /v1beta/models`.
+2. `gemini-3.5-flash` worked but was overloaded at test time. On RepoLens's real prompt (~25,700 characters, ~7,800 input tokens) it took **61.6 s and 65.8 s** with default thinking (~1,000 thought tokens), 22.7 s with `thinkingLevel: low` and 87.9 s with `minimal`, and intermittently returned **503 "high demand"**. Through the API, two requests failed at the 75 s deadline.
+3. `gemini-3.5-flash-lite` (the model Google's 404 message recommends) answered the same prompt in **3.4 s** (default) and 3.1 s (minimal thinking) with comparable output length (~500 tokens).
+4. The local `server/.env` pinned `GEMINI_TIMEOUT_MS=30000` (copied from the old example), overriding the new default.
+
+**Changes:** default model → `gemini-3.5-flash-lite`; `GEMINI_TIMEOUT_MS` default 30 s → 75 s (below the frontend's 90 s and NGINX's 95 s); one retry on Gemini 500/503 within the same deadline (not on timeouts or 4xx; skipped when < 10 s remain), covered by 4 new unit tests.
+
+**Result through the RepoLens API** (`sindresorhus/is`, uncached):
+
+| Action | Result | Time | Output |
+|---|---|---|---|
+| explain | ok | 4,992 ms | 2,818 chars |
+| structure | ok | 3,020 ms | 1,652 chars |
+| stack | ok | 3,676 ms | 2,385 chars |
+| improvements | ok | 3,754 ms | 2,266 chars |
+| readme | ok | 3,003 ms | 1,278 chars |
+| 6th request in the same minute | 429 `RATE_LIMITED` (AI limit 5/min) | 395 ms | – |
+
+Not verified: answer *quality* was not systematically evaluated (spot-checked only); latency depends on Google's load at the time; the AI tab in the browser was exercised with the mock (E2E), the live model only through the API.
 
 ## 8. Load tests (autocannon, 10 s per step, results in `load-tests/results/`)
 
@@ -143,8 +170,8 @@ For B and C the analysis limit was raised to 10,000,000 for the duration of the 
 
 ## 9. Not verified / limitations of the testing
 
-- **Real Gemini API**: no API key was available. The Gemini integration is tested only against mocks (unit tests, E2E and Docker use the mock upstream's `generateContent`). Request format, auth header and error mapping follow Google's REST documentation but have not been exercised against the live service.
-- **Real GitHub**: smoke-tested only (unauthenticated, two repositories, §7). Load and LB tests use the mock upstream to avoid hitting GitHub's quota. Behaviour with a `GITHUB_TOKEN` (5,000/h) was not exercised live.
+- **Real Gemini API**: tested live through the API after the first delivery (§7a). E2E, Docker and load tests still use the mock, so the live model was not exercised in the browser or under load. Gemini latency varies strongly with Google's load (measured 3 s to 88 s depending on model).
+- **Real GitHub**: smoke-tested only (unauthenticated, two repositories, §7). Load and LB tests use the mock upstream to avoid hitting GitHub's quota. With a `GITHUB_TOKEN`, only the higher quota was verified (§7), not sustained use.
 - **Docker Desktop**: not used (broken on this machine, see §1). The same Compose files ran on Docker Engine 29.7.2 in WSL; Docker Desktop itself was not repaired or reset.
 - **TLS**: the stack serves HTTP on localhost; no HTTPS deployment was tested.
 - **MongoDB replica sets / outages**: tests use a single local MongoDB. The insurance (in-memory) limiter and 503 mapping are covered by tests with a simulated failure, not by killing a real MongoDB under load.
