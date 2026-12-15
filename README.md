@@ -1,237 +1,267 @@
-# RepoLens — GitHub Repository Analyzer
+<div align="center">
 
-RepoLens turns a public GitHub repository URL into a readable engineering report: metadata and stats, language breakdown, file structure explorer, contributors, recent commits and activity, a safely rendered README, and optional Gemini-powered explanations. Accounts are optional; signed-in users can save repositories and keep an analysis history.
+# 🔍 RepoLens
 
-It is built as a production-minded MERN application: a React SPA, a stateless Express API, MongoDB for users, cache and shared rate-limit counters, and an NGINX gateway that load-balances two API instances.
+**Understand any public GitHub repository before you clone it.**
 
-> Test results, load-test numbers and what was/wasn't verified: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md). Security review: [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md). Design details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Paste a repository URL and get a readable engineering report: stats, languages, file structure, contributors, commit activity, a safely rendered README and optional AI explanations.
+
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Atlas%20%7C%208.x-47A248?logo=mongodb&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![NGINX](https://img.shields.io/badge/NGINX-load%20balancer-009639?logo=nginx&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-223%20passing-brightgreen)
+
+### 🌐 Live demo
+
+**[➡️ Live link coming soon](#)**
+<!-- Replace "#" above with the deployed URL, e.g. https://repolens.example.com -->
+
+</div>
 
 ---
 
-## 1. Features
+## 📸 Screenshots
 
-- **Analyze any public repo** by URL (`https://github.com/owner/repo`, `github.com/owner/repo`, `.git` and `/tree/...` URLs accepted). No account needed.
-- **Overview**: name, owner + avatar, description, topics, stars, forks, watchers, open issues/PRs, main language, default branch, license, created / last push dates, link to GitHub.
-- **Languages**: GitHub's byte counts as a proportional bar + table, with a note that bytes ≠ effort.
-- **Structure explorer**: recursive tree with expand/collapse, path filter, file sizes and extensions, most common file types, handling of truncated trees. No code is downloaded or executed.
-- **Contributors** and **recent commits** (message, author, avatar, date, short SHA, link).
-- **Activity**: commits per week (12 weeks) / per month (12 months) from the 100 most recent commits, clearly labelled as a sample.
-- **README viewer**: GitHub-flavoured Markdown with sanitised HTML, safe links and resolved relative images.
-- **AI assistant (optional, Gemini)**: explain the repository, folder structure, tech stack, improvement suggestions, README summary. Clearly marked as AI-generated.
-- **Accounts**: register, log in/out, dashboard, saved repositories, analysis history (paginated, owner-only).
-- **Resilience**: MongoDB cache with TTL, stale-while-error fallback, GitHub quota awareness, timeouts, bounded retries.
-- **Abuse protection**: MongoDB-backed rate limiting shared by all instances (general, analysis, AI, auth, mutation limiters).
-- **Load balancing**: NGINX `least_conn` across two API containers with passive failover.
+<!-- Add screenshots here once deployed, for example:
+![Landing page](docs/screenshots/landing.png)
+![Analysis page](docs/screenshots/analysis.png)
+-->
+_Screenshots will be added with the live deployment._
 
-## 2. Technology stack
+---
+
+## ✨ Features
+
+| | |
+|---|---|
+| 🔗 **Analyze by URL** | `https://github.com/owner/repo`, `github.com/owner/repo`, `.git` and `/tree/...` URLs. No account needed. |
+| 📊 **Overview** | Owner, description, topics, stars, forks, watchers, open issues/PRs, main language, default branch, license, dates. |
+| 🧬 **Languages** | GitHub's byte counts as a proportional bar and table (with a note that bytes ≠ effort). |
+| 🗂️ **File explorer** | Recursive tree with expand/collapse, path filter, sizes, most common file types. No code is downloaded or run. |
+| 👥 **Contributors & commits** | Top contributors and recent commits with author, date, short SHA and links. |
+| 📈 **Activity** | Commits per week (12 weeks) / per month (12 months) from the 100 most recent commits, labelled as a sample. |
+| 📖 **README viewer** | GitHub-flavoured Markdown with sanitised HTML, safe links and resolved relative images. |
+| 🤖 **AI assistant** *(optional)* | Gemini explains the repo, its structure, tech stack, improvement ideas or README — clearly marked as AI-generated. |
+| 👤 **Accounts** *(optional)* | Register / log in, dashboard, saved repositories, analysis history. |
+| 🛡️ **Built for production** | MongoDB cache with stale fallback, shared rate limiting, NGINX load balancing across two API instances, hardened security. |
+
+---
+
+## 🧱 Tech stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, Vite 8, React Router 7, plain CSS, react-markdown + remark-gfm + rehype-raw + rehype-sanitize |
-| Backend | Node.js ≥ 20 (tested on 22), Express 5, Mongoose 9, helmet, cors, cookie-parser, bcryptjs, jsonwebtoken, rate-limiter-flexible (MongoDB store) |
-| Data | MongoDB (tested with 8.x) |
-| Integrations | GitHub REST API (optional token), Gemini REST API (optional key) |
-| Infrastructure | Docker, Docker Compose, NGINX 1.27 |
-| Testing | Jest + Supertest (API), Vitest + React Testing Library (UI), Playwright (E2E), autocannon (load), ESLint 10 |
+| Frontend | React 19, Vite 8, React Router 7, plain CSS, react-markdown + rehype-sanitize |
+| Backend | Node.js 22, Express 5, Mongoose 9, helmet, bcryptjs, jsonwebtoken, rate-limiter-flexible |
+| Database | MongoDB — **MongoDB Atlas** or a local / bundled MongoDB 8 |
+| Integrations | GitHub REST API (optional token), Google Gemini API (optional key) |
+| Infrastructure | Docker Compose, NGINX 1.27 (gateway + load balancer) |
+| Testing | Jest + Supertest, Vitest + React Testing Library, Playwright, autocannon, ESLint |
 
-No TypeScript, Tailwind, Redis, Python, LangChain or Kafka.
+---
 
-## 3. Architecture
+## 🏗️ Architecture
 
-```
-Browser ──► NGINX gateway (SPA + /api load balancer, least_conn, passive failover)
-                 ├──► api1 (Express) ─┐
-                 └──► api2 (Express) ─┴──► MongoDB (users, saved, history, cache, rate limits)
-                                       └──► GitHub REST API / Gemini API (fixed origins)
-```
-
-API instances keep no important state in memory: sessions are signed JWT cookies validated against MongoDB (`tokenVersion` for revocation), and rate-limit counters, cache and user data live in MongoDB. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
-## 4. Folder structure
-
-```
-repolens/
-├─ server/            Express API: src/{config,controllers,middleware,models,routes,services,utils,validators}, tests/, Dockerfile
-├─ client/            React SPA: src/{pages,components,api,context,hooks,utils,styles,test}
-├─ deploy/            nginx/nginx.conf, gateway/Dockerfile (builds SPA, serves via NGINX)
-├─ e2e/               Playwright config + specs
-├─ load-tests/        autocannon runner + results/
-├─ scripts/           lb-test.js (load-balancer verification)
-├─ tools/             mock-upstream (fake GitHub + Gemini, tests only)
-├─ docs/              ARCHITECTURE, IMPLEMENTATION_PLAN, TEST_REPORT, SECURITY_REVIEW
-├─ docker-compose.yml, docker-compose.test.yml
-└─ .env.example, server/.env.example, client/.env.example
+```mermaid
+flowchart LR
+    B[Browser] --> G[NGINX gateway<br/>SPA + /api load balancer]
+    G --> A1[API instance 1<br/>Express]
+    G --> A2[API instance 2<br/>Express]
+    A1 --> M[(MongoDB / Atlas<br/>users · saved · history<br/>cache · rate limits)]
+    A2 --> M
+    A1 --> GH[GitHub REST API]
+    A2 --> GH
+    A1 --> GM[Gemini API]
+    A2 --> GM
 ```
 
-## 5. Prerequisites
+The API instances are stateless: sessions are signed JWTs in httpOnly cookies checked against MongoDB, and the cache and rate-limit counters live in MongoDB, so any instance can serve any request. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-- Node.js 20+ and npm 10+ (developed with Node 22.15 / npm 11.5)
-- MongoDB 6+ reachable from the API (local install, Docker, or Atlas)
-- For the Docker setup: Docker Engine with Compose v2
-- Optional: a GitHub token, a Gemini API key
+---
 
-## 6. Installation
+## 🚀 Quick start
+
+**Prerequisites:** Node.js 20+ (developed on 22), npm 10+, and a MongoDB — [MongoDB Atlas](https://www.mongodb.com/atlas) (free tier works) or a local install.
 
 ```bash
-git clone <your fork> repolens && cd repolens
-npm install                      # installs root tools + server + client workspaces
+git clone https://github.com/dhanal-yuvraj/repolens.git
+cd repolens
+npm install
 cp server/.env.example server/.env
-cp client/.env.example client/.env   # optional
 ```
 
-Set `JWT_SECRET` in `server/.env` (any value ≥ 32 characters; required in production):
+Edit `server/.env`:
 
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```ini
+# MongoDB Atlas (or mongodb://127.0.0.1:27017/repolens for a local MongoDB)
+MONGO_URI=mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/repolens?retryWrites=true&w=majority
+
+# At least 32 random characters — generate one with:
+#   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+JWT_SECRET=
+
+# Optional
+GITHUB_TOKEN=        # 60 -> 5,000 GitHub requests/hour
+GEMINI_API_KEY=      # enables the AI assistant
 ```
 
-## 7. Environment configuration
-
-### Backend (`server/.env`)
-
-| Variable | Default | Notes |
-|---|---|---|
-| `NODE_ENV` | `development` | `production` enforces `JWT_SECRET`, secure cookies and HTTPS upstreams |
-| `PORT` | `5000` | |
-| `MONGO_URI` | `mongodb://127.0.0.1:27017/repolens` | Shared by all instances |
-| `JWT_SECRET` | – | ≥ 32 chars, same value on every instance. Required unless `NODE_ENV` is `development`/`test`; there a random per-process secret is used (sessions reset on restart) |
-| `JWT_EXPIRES_IN_SEC` | `604800` | 7 days |
-| `COOKIE_SECURE` | `true` in production | Set `false` only for plain-HTTP local setups |
-| `CORS_ORIGINS` | `http://localhost:5173` | Extra allowed cross-origin browser origins. Same-origin requests are always allowed |
-| `TRUST_PROXY` | (none) | Number of trusted proxy hops (`1` behind NGINX) or proxy IP list. `true` is rejected |
-| `GITHUB_TOKEN` | – | Optional; 60 → 5,000 GitHub requests/hour |
-| `GITHUB_TIMEOUT_MS` / `GITHUB_MAX_RETRIES` / `GITHUB_MAX_CONCURRENCY` | `10000` / `2` / `8` | |
-| `GEMINI_API_KEY` | – | Optional; enables the AI assistant |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Any `generateContent` model id |
-| `GEMINI_TIMEOUT_MS` / `GEMINI_MAX_INPUT_CHARS` | `75000` / `24000` | Overall deadline incl. one retry on Gemini 500/503 overload. Keep below the frontend (90 s) and NGINX (95 s) timeouts |
-| `CACHE_TTL_SEC` / `CACHE_STALE_RETENTION_SEC` / `AI_CACHE_TTL_SEC` | `1800` / `604800` / `86400` | |
-| `RATE_LIMIT_<NAME>_POINTS` / `_DURATION_SEC` | see below | `GENERAL` 100/900, `ANALYSIS` 20/900, `AI` 5/60, `AUTH` 5/900, `LOGIN_ACCOUNT` 10/900 (failed logins per email), `MUTATION` 60/900 |
-| `SHUTDOWN_TIMEOUT_MS` / `SHUTDOWN_DRAIN_MS` | `10000` / `0` | Drain delay after closing the listener on SIGTERM; Compose sets 7000 (see §15) |
-| `INSTANCE_ID` / `EXPOSE_INSTANCE_ID` | `api-<pid>` / `false` | Expose `X-Instance-Id` only for LB testing |
-| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`, `silent` |
-
-`GITHUB_API_BASE_URL` and `GEMINI_API_BASE_URL` exist only so tests can point the server at the mock upstream. Leave them unset in real deployments. In production they must be `https://` unless `ALLOW_INSECURE_UPSTREAM=true` (set only by the Docker test overlay).
-
-### Frontend (`client/.env`)
-
-| Variable | Default | Notes |
-|---|---|---|
-| `VITE_API_PROXY_TARGET` | `http://localhost:5000` | Where the dev server proxies `/api` |
-
-The frontend never holds secrets; all API keys stay on the server.
-
-### Docker (`.env` in the repository root)
-
-See [`.env.example`](.env.example): `JWT_SECRET` (required), `GITHUB_TOKEN`, `GEMINI_API_KEY`, `GATEWAY_PORT` (default 8080), `CORS_ORIGINS`, `COOKIE_SECURE`, rate limits.
-
-## 8. Local development (no Docker)
-
-1. Start MongoDB (e.g. the Windows/macOS service, or `docker run -d -p 27017:27017 mongo:8.0`).
-2. Run both dev servers:
+Run it:
 
 ```bash
 npm run dev
 ```
 
-- UI: http://localhost:5173 (Vite, hot reload; `/api` is proxied to the API)
-- API: http://localhost:5000 (`node --watch`)
+- App: **http://localhost:5173**
+- API: http://localhost:5000
 
-Or individually: `npm run dev -w server`, `npm run dev -w client`.
+---
 
-## 9. MongoDB setup
+## 🍃 MongoDB Atlas setup
 
-Any MongoDB 6+ works. RepoLens creates its collections and indexes automatically on start-up (unique email, per-user uniqueness of saved/history items, TTL indexes for cache and rate-limit documents). For Atlas, put the SRV connection string in `MONGO_URI`.
+1. Create a free cluster at [cloud.mongodb.com](https://cloud.mongodb.com).
+2. **Database Access** → add a database user with read/write access.
+3. **Network Access** → add your IP address (and your server's IP when you deploy).
+4. **Connect → Drivers** → copy the `mongodb+srv://...` string, add `/repolens` before the `?`, and put it in `MONGO_URI`.
 
-## 10. GitHub token (optional)
+RepoLens creates its collections and indexes automatically on start-up (unique emails, per-user uniqueness, TTL expiry for cache and rate-limit documents).
 
-Without a token, GitHub allows 60 requests/hour per server IP; one uncached analysis uses about 6 requests. To raise the limit to 5,000/hour, create a **fine-grained personal access token** at GitHub → Settings → Developer settings → Personal access tokens, with **Public repositories (read-only)** access and no extra permissions, and set `GITHUB_TOKEN`. The token is only used server-side and never logged or sent to the browser.
+| Collection | Contents |
+|---|---|
+| `users` | Accounts — email, username, **bcrypt-hashed** password |
+| `savedrepos` | Repositories saved by each user |
+| `analysishistories` | Each user's analysis history |
+| `cacheentries` | Cached GitHub analyses and AI answers (auto-expire) |
+| `rate_limits` | Rate-limit counters shared by all API instances |
 
-## 11. Gemini API (optional)
+---
 
-Create a key in Google AI Studio and set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`). Without it, the AI tab shows a "not configured" state and everything else works.
+## 🔑 Optional API keys
 
-## 12. Running tests
+**GitHub token** — without one, GitHub allows 60 requests/hour (one analysis uses ~6). Create a **fine-grained personal access token** (GitHub → Settings → Developer settings → Personal access tokens) with **Public repositories (read-only)** and set `GITHUB_TOKEN`.
 
-| Command | What it runs | Needs |
-|---|---|---|
-| `npm test` | server + client suites | MongoDB at `mongodb://127.0.0.1:27017` (override with `TEST_MONGO_URI`) |
-| `npm run test:server` | Jest + Supertest unit/integration (GitHub & Gemini mocked) | MongoDB |
-| `npm run test:client` | Vitest + React Testing Library | – |
-| `npm run test:e2e` | Playwright: starts mock upstream, API (:5055) and Vite (:5174) | MongoDB, a browser: `npx playwright install chromium` **or** `PW_CHANNEL=msedge` / `chrome` |
-| `npm run lint` | ESLint over the whole repo | – |
-| `npm run build` | Production build of the SPA (`client/dist`) | – |
+**Gemini API key** — create one in [Google AI Studio](https://aistudio.google.com) and set `GEMINI_API_KEY`. Default model: `gemini-3.5-flash-lite` (answers in ~3–5 s). Without a key the AI tab shows a "not configured" message and everything else works.
 
-Server tests use a separate database per test file and drop it afterwards. E2E uses `repolens_e2e` (`E2E_MONGO_URI`) and resets it at the start.
+Keys are used only on the server — never sent to the browser or logged.
 
-## 13. Load tests
+---
 
-Load tests never call real GitHub/Gemini. Start the API against the mock upstream (the Docker test overlay does this for you), then:
+## 🐳 Docker (2 API instances + NGINX load balancer)
 
 ```bash
-LOAD_BASE_URL=http://localhost:8080 npm run test:load
+cp .env.example .env     # set JWT_SECRET, MONGO_URI and optional keys
+docker compose up -d --build
 ```
 
-Options: `LOAD_DURATION_SEC` (default 10), `LOAD_CONNECTIONS` (default `10,25,50`), `LOAD_SCENARIOS` (`health,analysis-cached,ai-status`), `LOAD_LABEL`. Results go to `load-tests/results/load-<label>.json`. Raise the rate limits for throughput runs, otherwise you are (correctly) measuring 429s. Measured results are in [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
+Open **http://localhost:8080**.
 
-## 14. Docker Compose
+**Choosing the database** in `.env`:
+
+| Option | `.env` |
+|---|---|
+| MongoDB Atlas | `MONGO_URI=mongodb+srv://...` (no local database container runs) |
+| Bundled MongoDB container | `COMPOSE_PROFILES=local-db` and `MONGO_URI=mongodb://mongo:27017/repolens` |
 
 ```bash
-cp .env.example .env          # set JWT_SECRET (and optional keys)
-docker compose up -d --build  # mongo + api1 + api2 + gateway
-open http://localhost:8080
 docker compose logs -f api1 api2 gateway
-docker compose down           # add -v to delete the MongoDB volume
+docker compose down
 ```
 
-Load-balancer test stack (mock GitHub/Gemini, instance ids exposed):
+**How the load balancer works** (`deploy/nginx/nginx.conf`):
+
+- `least_conn` across `api1` and `api2`, with Docker DNS re-resolved every 5 s.
+- Passive failover: a connection error or timeout takes an instance out for 30 s and the request is retried once on the other instance (never for POST/DELETE, never for app-level 502/503/504 such as "GitHub unavailable").
+- On shutdown an API instance refuses new connections immediately and stays up 7 s (`SHUTDOWN_DRAIN_MS`) so NGINX drops it cleanly — measured **0 errors in 88,483 requests** while stopping an instance under load.
+- `X-Forwarded-For` is overwritten by NGINX, so clients cannot spoof their IP to dodge rate limits.
+- Hardened containers: read-only filesystem, all Linux capabilities dropped, `no-new-privileges`.
+
+---
+
+## 🧪 Testing
+
+| Command | What it runs | Result |
+|---|---|---|
+| `npm run test:server` | Jest + Supertest unit & integration tests (needs MongoDB) | ✅ 167 / 167 |
+| `npm run test:client` | Vitest + React Testing Library | ✅ 46 / 46 |
+| `npm run test:e2e` | Playwright, desktop + mobile (`PW_CHANNEL=msedge` or `npx playwright install chromium`) | ✅ 10 / 10 |
+| `npm run lint` | ESLint over the whole repo | ✅ clean |
+| `npm run build` | Production build of the SPA | ✅ |
+| `npm run test:lb` | Load-balancer checks against the Docker stack | ✅ 6 / 6, 10 runs in a row |
+| `npm run test:load` | autocannon load test | see report |
+
+**Load-balancer / load tests** use a mock GitHub/Gemini and the bundled MongoDB — never Atlas or the real APIs:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
-npm run test:lb               # LB_BASE_URL defaults to http://localhost:8080
+RATE_LIMIT_GENERAL_POINTS=1000000 RATE_LIMIT_ANALYSIS_POINTS=10 RATE_LIMIT_AUTH_POINTS=50 \
+  docker compose -f docker-compose.yml -f docker-compose.test.yml --profile local-db up -d --build
+npm run test:lb
 LOAD_BASE_URL=http://localhost:8080 npm run test:load
 ```
 
-## 15. NGINX load balancing
+Measured on one machine: 2 instances served **+49 % health checks** and **+53 % cached analyses** compared with 1 instance, and the shared rate limit admitted exactly 20 of 777 concurrent requests across both instances. Full numbers: [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
-`deploy/nginx/nginx.conf` defines an upstream with `least_conn` over `api1:5000` and `api2:5000` (re-resolved at runtime via Docker DNS). NGINX serves the built SPA and proxies `/api/`:
+---
 
-- **Passive failure handling** (open-source NGINX has no active health checks): one connection error/timeout takes an instance out for 30 s (`max_fails=1 fail_timeout=30s`); the request is retried once on the other instance (`proxy_next_upstream error timeout`), except for non-idempotent methods. Application 502/503/504 responses (e.g. "GitHub unavailable") are passed through, not retried.
-- **Timeouts**: connect 1 s (same Docker network), read 95 s (AI), next-upstream window 10 s. DNS re-resolved every 5 s.
-- **Drain on stop**: on SIGTERM the API closes its listener at once (new connections are refused instantly, so NGINX fails over without waiting) and stays alive `SHUTDOWN_DRAIN_MS` (7 s) so NGINX drops it before its IP disappears. These values were tuned by measurement; see [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) §6.
-- **`/api/ready`** is not reachable through the gateway (403); it is for health checks that talk to instances directly.
-- **Headers**: `X-Forwarded-For` is *overwritten* with the client address, `X-Real-IP`, `X-Forwarded-Proto`, `X-Request-Id`; the API trusts exactly one hop (`TRUST_PROXY=1`).
-- **Container health checks** gate start-up; the API drains on SIGTERM (readiness → 503, in-flight requests finish).
-- **Container hardening**: API containers run with a read-only root filesystem, all Linux capabilities dropped and `no-new-privileges`; MongoDB is only on an internal network (`data`) with no route out and no published port.
+## ⚙️ Configuration
 
-`npm run test:lb` verifies: both instances receive traffic, a session created on one works on the other, the rate limit is shared, and traffic fails over when `api1` is stopped and returns when it restarts.
+<details>
+<summary><b>Backend environment variables</b> (<code>server/.env</code>)</summary>
 
-## 16. API reference
+| Variable | Default | Notes |
+|---|---|---|
+| `NODE_ENV` | `development` | `production` enforces `JWT_SECRET`, secure cookies and HTTPS upstreams |
+| `PORT` | `5000` | |
+| `MONGO_URI` | `mongodb://127.0.0.1:27017/repolens` | Atlas `mongodb+srv://` strings supported |
+| `JWT_SECRET` | – | ≥ 32 chars, same on every instance. Required unless `NODE_ENV` is `development`/`test` |
+| `JWT_EXPIRES_IN_SEC` | `604800` | 7 days |
+| `COOKIE_SECURE` | `true` in production | `false` only for plain-HTTP setups on a non-localhost host |
+| `CORS_ORIGINS` | `http://localhost:5173` | Extra allowed origins; same-origin is always allowed |
+| `TRUST_PROXY` | (none) | Trusted proxy hops (`1` behind NGINX). `true` is rejected |
+| `GITHUB_TOKEN` | – | Optional |
+| `GITHUB_TIMEOUT_MS` / `GITHUB_MAX_RETRIES` / `GITHUB_MAX_CONCURRENCY` | `10000` / `2` / `8` | |
+| `GEMINI_API_KEY` | – | Optional; enables AI |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Any `generateContent` model |
+| `GEMINI_TIMEOUT_MS` / `GEMINI_MAX_INPUT_CHARS` | `75000` / `24000` | Deadline includes one retry on Gemini overload |
+| `CACHE_TTL_SEC` / `CACHE_STALE_RETENTION_SEC` / `AI_CACHE_TTL_SEC` | `1800` / `604800` / `86400` | |
+| `RATE_LIMIT_<NAME>_POINTS` / `_DURATION_SEC` | | `GENERAL` 100/900 · `ANALYSIS` 20/900 · `AI` 5/60 · `AUTH` 5/900 · `LOGIN_ACCOUNT` 10/900 · `MUTATION` 60/900 |
+| `SHUTDOWN_TIMEOUT_MS` / `SHUTDOWN_DRAIN_MS` | `10000` / `0` | Compose uses a 7000 ms drain |
+| `INSTANCE_ID` / `EXPOSE_INSTANCE_ID` | `api-<pid>` / `false` | Instance header only for LB testing |
+| `LOG_LEVEL` | `info` | `debug` · `info` · `warn` · `error` · `silent` |
 
-Success: `{ "success": true, "data": {}, "message": "..." }` — Failure: `{ "success": false, "message": "...", "code": "GITHUB_RATE_LIMITED", "requestId": "..." }`.
+`GITHUB_API_BASE_URL` / `GEMINI_API_BASE_URL` exist only for tests (mock upstream); leave them unset. In production they must be `https://` unless `ALLOW_INSECURE_UPSTREAM=true`.
+
+Frontend (`client/.env`, optional): `VITE_API_PROXY_TARGET` (default `http://localhost:5000`). The frontend never holds secrets.
+
+</details>
+
+<details>
+<summary><b>API reference</b></summary>
+
+Success: `{ "success": true, "data": {}, "message": "..." }` · Failure: `{ "success": false, "message": "...", "code": "...", "requestId": "..." }`
 
 | Method | Path | Body / query | Auth |
 |---|---|---|---|
 | GET | `/api/health` | – | – |
-| GET | `/api/ready` | – | – |
+| GET | `/api/ready` | – (blocked at the gateway) | – |
 | POST | `/api/repos/analyze` | `{ "url": "https://github.com/owner/repo" }` | optional |
-| GET | `/api/repos/:owner/:repo` | `?refresh=true` to bypass cache | optional |
+| GET | `/api/repos/:owner/:repo` | `?refresh=true` (signed-in users, max once/min) | optional |
 | POST | `/api/repos/parse` | `{ "url" }` → `{ owner, repo }` | – |
 | GET | `/api/ai/status` | – | – |
 | POST | `/api/ai/:owner/:repo` | `{ "action": "explain" \| "structure" \| "stack" \| "improvements" \| "readme" }` | optional |
 | POST | `/api/auth/register` | `{ email, username, password }` | – |
 | POST | `/api/auth/login` | `{ email, password }` | – |
-| POST | `/api/auth/logout` | `{}` | cookie |
+| POST | `/api/auth/logout` | `{}` (signs out all devices) | cookie |
 | GET | `/api/auth/me` | – | required |
-| GET | `/api/saved` | `?page=1&limit=10` (max 50) | required |
+| GET | `/api/saved` | `?page=1&limit=10` | required |
 | GET | `/api/saved/check/:owner/:repo` | – | required |
 | POST | `/api/saved` | `{ owner, repo, note? }` | required |
 | DELETE | `/api/saved/:id` | – | required |
 | GET | `/api/history` | `?page&limit` | required |
-| DELETE | `/api/history/:id` / `/api/history` | – | required |
+| DELETE | `/api/history/:id` · `/api/history` | – | required |
 
-Mutating requests must use `Content-Type: application/json`. Rate-limited responses are `429` with `Retry-After` and `RateLimit-*` headers.
-
-Example:
+Mutating requests must be `Content-Type: application/json`. Rate-limited responses are `429` with `Retry-After` and `RateLimit-*` headers.
 
 ```bash
 curl -s -X POST http://localhost:5000/api/repos/analyze \
@@ -239,28 +269,75 @@ curl -s -X POST http://localhost:5000/api/repos/analyze \
   -d '{"url":"https://github.com/expressjs/express"}'
 ```
 
-## 17. Common errors
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
 
 | Symptom / code | Cause | Fix |
 |---|---|---|
-| `GITHUB_RATE_LIMITED` (503) | GitHub quota exhausted (60/h without token) | Set `GITHUB_TOKEN`; cached repos still load |
-| `REPO_NOT_FOUND` (404) | Private, renamed, deleted or mistyped repo | Check the URL; private repos are not supported |
+| `GITHUB_RATE_LIMITED` (503) | GitHub quota used up (60/h without token) | Set `GITHUB_TOKEN`; cached repos still load |
+| `REPO_NOT_FOUND` (404) | Private, deleted or mistyped repo | Check the URL; private repos aren't supported |
 | `RATE_LIMITED` (429) | RepoLens per-client limit | Wait for `Retry-After`, or raise `RATE_LIMIT_*` |
-| `AI_NOT_CONFIGURED` (503) | No `GEMINI_API_KEY` | Add the key, restart the API |
-| `AI_CONFIG_ERROR` / `AI_QUOTA_EXCEEDED` | Invalid key/model, or quota used up | Check key and `GEMINI_MODEL`; wait |
-| `CORS_NOT_ALLOWED` (403) | Browser origin differs from the API host and isn't allowlisted | Add it to `CORS_ORIGINS` |
-| `DATABASE_UNAVAILABLE` / `/api/ready` 503 | MongoDB unreachable | Check `MONGO_URI` / that MongoDB is running |
-| API exits with `JWT_SECRET must be set` | Production without a strong secret | Set a ≥ 32-char `JWT_SECRET` |
-| Logged in but every request is 401 after deploy | Instances have different `JWT_SECRET` | Use the same secret everywhere |
-| `Missing required sub-document 'driver'` in Jest | MongoDB driver 7 + Jest sandbox | Already handled in `server/tests/helpers/setup.js` (`runtimeAdapters`) |
-| Vite: "Found another Vite dev process" | Another dev server for this project is running | Stop it (Vite 8 lock) |
+| `AI_NOT_CONFIGURED` (503) | No `GEMINI_API_KEY` | Add the key and restart |
+| `AI_CONFIG_ERROR` | Invalid key, or model not available to your account | Check `GEMINI_API_KEY` / `GEMINI_MODEL` |
+| `AI_UNAVAILABLE` / `AI_TIMEOUT` | Gemini overloaded or slow | Try again; `gemini-3.5-flash-lite` is the fastest option |
+| `DATABASE_UNAVAILABLE` / `/api/ready` 503 | MongoDB unreachable | Check `MONGO_URI`; for Atlas, add your IP under **Network Access** |
+| `CORS_NOT_ALLOWED` (403) | Browser origin not allowed | Add it to `CORS_ORIGINS` |
+| API exits: `JWT_SECRET must be set` | Missing/short secret in production | Set a ≥ 32-char `JWT_SECRET` |
+| Logged out on every instance switch | Instances use different `JWT_SECRET` | Use one shared secret |
 
-## 18. Deployment notes
+</details>
 
-- Put the gateway behind TLS (a load balancer or NGINX with certificates). Compose already defaults to `COOKIE_SECURE=true` (browsers accept Secure cookies on `http://localhost`; set `false` only for plain HTTP on another host name).
-- Use a managed or replica-set MongoDB with authentication; never expose it publicly. The bundled Compose MongoDB has **no authentication** — it relies on network isolation (internal network, no published port).
-- Set a strong, shared `JWT_SECRET`; rotate by deploying a new secret (all users are logged out).
-- If another proxy sits in front of NGINX, adjust `TRUST_PROXY` to the real hop count and make the outermost proxy overwrite `X-Forwarded-For`.
-- Scale API instances by adding `server apiN:5000 ...` lines to the upstream and services to Compose; no other state needs to move.
-- Keep `EXPOSE_INSTANCE_ID=false` in production.
-- Run `npm audit --omit=dev` regularly; see the security review for current status.
+---
+
+## 🔒 Security highlights
+
+- Strict GitHub URL parsing and a fixed upstream origin (SSRF-safe; redirects followed only on the same origin).
+- README and AI output rendered through a sanitiser; AI answers can't load images or link outside github.com.
+- Passwords hashed with bcrypt; httpOnly, `SameSite=Strict`, `Secure` session cookies; logout revokes all tokens.
+- Rate limits per IP and per account, shared across instances; NoSQL-injection filters on every query.
+- Prompt-injection defences for the AI: untrusted data wrapped in a random boundary.
+
+Full review, findings and accepted risks: [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md).
+
+---
+
+## 📁 Project structure
+
+```
+repolens/
+├─ client/        React SPA (pages, components, api, context, hooks, styles, tests)
+├─ server/        Express API (config, controllers, middleware, models, routes, services, tests)
+├─ deploy/        NGINX config + gateway Dockerfile
+├─ e2e/           Playwright tests
+├─ load-tests/    autocannon runner + recorded results
+├─ scripts/       load-balancer verification
+├─ tools/         mock GitHub/Gemini server (tests only)
+├─ docs/          architecture, implementation plan, test report, security review
+└─ docker-compose.yml · docker-compose.test.yml
+```
+
+## 📚 Documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Design, data model, caching, auth, rate limiting, load balancing |
+| [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) | Every test run with real numbers, and what was not verified |
+| [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md) | Threat model, review findings and fixes |
+| [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Build plan and status |
+
+## 🚢 Deployment notes
+
+- Serve the gateway over HTTPS; keep `COOKIE_SECURE=true`.
+- Use an authenticated MongoDB (e.g. Atlas) and restrict its network access to your servers.
+- Use one strong `JWT_SECRET` on all instances; rotating it logs everyone out.
+- Keep `EXPOSE_INSTANCE_ID=false`; scale by adding `apiN` services and upstream entries.
+
+---
+
+<div align="center">
+
+Built by **[dhanal-yuvraj](https://github.com/dhanal-yuvraj)** · ⭐ Star the repo if you find it useful
+
+</div>

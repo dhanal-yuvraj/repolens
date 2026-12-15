@@ -125,6 +125,17 @@ Tested on 2026-12-15 with a real Gemini API key, the server started as `npm run 
 
 Not verified: answer *quality* was not systematically evaluated (spot-checked only); latency depends on Google's load at the time; the AI tab in the browser was exercised with the mock (E2E), the live model only through the API.
 
+## 7b. MongoDB Atlas (added after the first delivery)
+
+Tested on 2026-12-15 against a MongoDB Atlas cluster (MongoDB 8.0, `mongodb+srv://`, TLS).
+
+- **`npm run dev` setup** (`MONGO_URI` in `server/.env`): connected in 4.4 s; `/api/ready` reported the database up; register → me → analyze (3.2 s, then served from the Atlas cache) → save → history → logout → login all succeeded. Collections and indexes were created on Atlas: unique `email`, unique per-user saved/history keys, TTL on `cacheentries.purgeAt` and `rate_limits.expire`.
+- **Docker setup** (`MONGO_URI` in the root `.env`, bundled `mongo` service not started): both API instances reported the database up; register, 10 × `/auth/me` across both instances (10/10), analyze, save and a live AI call succeeded through the gateway. WSL then restarted the containers; afterwards the same account logged in and its saved repo, history and cached analysis were still there — the data lives in Atlas, not in a container.
+- Test accounts created for these checks were deleted from Atlas afterwards.
+- The load-balancer test still runs on the bundled MongoDB (`--profile local-db`), never on Atlas: re-run after this change, **6/6 checks passed**, 0 non-200 of 7,070 requests during failover.
+
+Not verified: Atlas under load (load tests deliberately avoid the free tier), Atlas failover/elections, behaviour when the client IP is not on the Atlas access list beyond the expected `DATABASE_UNAVAILABLE`.
+
 ## 8. Load tests (autocannon, 10 s per step, results in `load-tests/results/`)
 
 All load tests used the mock upstream with cached analyses, so they measure RepoLens (Express, rate limiters in MongoDB, cache reads, NGINX) and not GitHub. The load generator ran on the same machine as the servers, so absolute numbers are machine-bound; compare rows with each other, not with other hardware.

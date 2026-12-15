@@ -64,7 +64,7 @@
 
 ### Deployment responsibilities (not solvable in code here)
 
-- **MongoDB authentication**: the bundled Compose MongoDB has **no authentication**; it is isolated on an internal network with no published port. Use an authenticated (preferably managed/replica-set) MongoDB in any real deployment.
+- **MongoDB authentication**: the bundled Compose MongoDB (profile `local-db`) has **no authentication**; it is isolated on an internal network with no published port. The recommended setup is MongoDB Atlas (authenticated, TLS), which the app now supports in both `npm run dev` and Docker via `MONGO_URI`. Restrict the Atlas **Network Access** list to the servers that run the API, and use a database user limited to the `repolens` database.
 - **TLS** in front of the gateway.
 - **Single gateway**: NGINX is a single point of failure in this Compose setup.
 - Keep `EXPOSE_INSTANCE_ID=false`, set a strong shared `JWT_SECRET`, keep `GITHUB_API_BASE_URL`/`GEMINI_API_BASE_URL` unset.

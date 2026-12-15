@@ -1,6 +1,6 @@
 {
   "base": "http://localhost:8080",
-  "startedAt": "2026-12-15T10:07:27.062Z",
+  "startedAt": "2026-12-15T11:28:47.178Z",
   "checks": [
     {
       "name": "NGINX routes requests to both API instances",
@@ -8,8 +8,8 @@
       "details": {
         "requests": 30,
         "distribution": {
-          "api1": 15,
-          "api2": 15
+          "api2": 15,
+          "api1": 15
         }
       }
     },
@@ -17,10 +17,10 @@
       "name": "Session created on one instance is valid on both (shared MongoDB, stateless JWT)",
       "pass": true,
       "details": {
-        "registeredOn": "api1",
+        "registeredOn": "api2",
         "meServedBy": {
-          "api2": 6,
-          "api1": 6
+          "api1": 6,
+          "api2": 6
         }
       }
     },
@@ -33,12 +33,12 @@
         "accepted": 10,
         "rejected429": 3,
         "acceptedBy": {
-          "api2": 5,
-          "api1": 5
+          "api1": 5,
+          "api2": 5
         },
         "rejectedBy": {
-          "api2": 2,
-          "api1": 1
+          "api1": 2,
+          "api2": 1
         },
         "retryAfter": "900"
       }
@@ -47,18 +47,18 @@
       "name": "Failover under concurrent load: requests during/after stopping api1",
       "pass": true,
       "details": {
-        "totalRequests": 9448,
-        "requestsAfterStopCommand": 8923,
+        "totalRequests": 7598,
+        "requestsAfterStopCommand": 7070,
         "statuses": {
-          "200": 8923
+          "200": 7070
         },
         "servedBy": {
-          "api1": 850,
-          "api2": 8073
+          "api2": 6298,
+          "api1": 772
         },
         "nonSuccess": 0,
-        "maxLatencyMs": 76,
-        "stopCommandDurationMs": 12317
+        "maxLatencyMs": 192,
+        "stopCommandDurationMs": 12182
       }
     },
     {
@@ -78,12 +78,12 @@
       "pass": true,
       "details": {
         "distribution": {
-          "api2": 10,
-          "api1": 10
+          "api1": 10,
+          "api2": 10
         }
       }
     }
   ],
-  "finishedAt": "2026-12-15T10:08:02.709Z",
+  "finishedAt": "2026-12-15T11:29:23.889Z",
   "passed": true
 }

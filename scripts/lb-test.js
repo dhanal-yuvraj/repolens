@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const BASE = (process.env.LB_BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
-const COMPOSE = process.env.COMPOSE_CMD || 'docker compose -f docker-compose.yml -f docker-compose.test.yml';
+const COMPOSE = process.env.COMPOSE_CMD || 'docker compose -f docker-compose.yml -f docker-compose.test.yml --profile local-db';
 const results = { base: BASE, startedAt: new Date().toISOString(), checks: [] };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

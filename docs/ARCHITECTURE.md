@@ -70,6 +70,11 @@ repolens/
 
 `fullNameKey` is the lower-cased `owner/repo` so GitHub's case-insensitive names never produce duplicates.
 
+### MongoDB deployment options
+
+* `npm run dev`: whatever `MONGO_URI` in `server/.env` points to (local MongoDB or Atlas `mongodb+srv://`).
+* Docker Compose: `MONGO_URI` from the root `.env`. The bundled `mongo` service has the profile `local-db` and starts only when that profile is active (`COMPOSE_PROFILES=local-db`); the APIs depend on it with `required: false`, so with an external database (Atlas) nothing waits for it. The test overlay always uses the bundled MongoDB.
+
 ## 4. REST API
 
 All responses: `{ success: true, data, message }` or `{ success: false, message, code, requestId, [details], [retryAfterSec] }`.

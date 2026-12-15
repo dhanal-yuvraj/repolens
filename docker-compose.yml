@@ -1,6 +1,11 @@
 # RepoLens production-style stack:
-#   browser -> gateway (NGINX: SPA + load balancer) -> api1 / api2 (Express) -> mongo
+#   browser -> gateway (NGINX: SPA + load balancer) -> api1 / api2 (Express) -> MongoDB
 # Start:  docker compose up -d --build      (reads ./.env for secrets/config)
+#
+# Database: set MONGO_URI in .env.
+#   - External MongoDB (e.g. Atlas): MONGO_URI=mongodb+srv://...  (no local container runs)
+#   - Bundled container: COMPOSE_PROFILES=local-db and MONGO_URI=mongodb://mongo:27017/repolens
+#     (or pass --profile local-db).
 name: repolens
 
 x-api: &api
@@ -12,6 +17,9 @@ x-api: &api
   depends_on:
     mongo:
       condition: service_healthy
+      # The bundled MongoDB is optional (profile "local-db"); with an external MONGO_URI
+      # it is not started and the APIs do not wait for it.
+      required: false
   # SHUTDOWN_DRAIN_MS (7s) + request drain (SHUTDOWN_TIMEOUT_MS 10s) must fit in here.
   stop_grace_period: 20s
   networks: [edge, data]
@@ -23,7 +31,7 @@ x-api: &api
   environment: &api-env
     NODE_ENV: production
     PORT: "5000"
-    MONGO_URI: mongodb://mongo:27017/repolens
+    MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/repolens}
     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (at least 32 characters)}
     JWT_EXPIRES_IN_SEC: ${JWT_EXPIRES_IN_SEC:-604800}
     # Secure cookies by default. Browsers accept Secure cookies on http://localhost;
@@ -58,6 +66,7 @@ x-api: &api
 services:
   mongo:
     image: mongo:8.0
+    profiles: [local-db]
     restart: unless-stopped
     volumes:
       - mongo-data:/data/db
