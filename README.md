@@ -16,8 +16,9 @@ Paste a repository URL and get a readable engineering report: stats, languages, 
 
 ### 🌐 Live demo
 
-**[➡️ Live link coming soon](#)**
-<!-- Replace "#" above with the deployed URL, e.g. https://repolens.example.com -->
+**[➡️ repolens-gules-two.vercel.app](https://repolens-gules-two.vercel.app)**
+
+<sub>Frontend on Vercel · API on Render (free tier: the first request after ~15 min idle can take 30–60 s while the server wakes up)</sub>
 
 </div>
 
@@ -315,7 +316,8 @@ repolens/
 ├─ scripts/       load-balancer verification
 ├─ tools/         mock GitHub/Gemini server (tests only)
 ├─ docs/          architecture, implementation plan, test report, security review
-└─ docker-compose.yml · docker-compose.test.yml
+├─ docker-compose.yml · docker-compose.test.yml
+└─ render.yaml    Render Blueprint (API) · client/vercel.json: Vercel config (SPA + /api rewrite)
 ```
 
 ## 📚 Documentation
@@ -327,7 +329,49 @@ repolens/
 | [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md) | Threat model, review findings and fixes |
 | [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Build plan and status |
 
-## 🚢 Deployment notes
+## 🚢 Deployment
+
+### Live setup: Vercel (frontend) + Render (API) + MongoDB Atlas
+
+```mermaid
+flowchart LR
+    B[Browser] --> V[Vercel<br/>React SPA]
+    V -- "/api/* rewrite" --> R[Render<br/>Express API]
+    R --> M[(MongoDB Atlas)]
+```
+
+The browser only talks to the Vercel domain. [`client/vercel.json`](client/vercel.json) rewrites `/api/*` to the Render service, so API calls stay same-origin and the `SameSite=Strict` auth cookie works without frontend changes.
+
+**1. MongoDB Atlas** — create a cluster and database user; under **Network Access** allow `0.0.0.0/0` (Render's free tier has no fixed outbound IP).
+
+**2. Render (API)** — **New → Web Service**, connect the repo:
+
+| Setting | Value |
+|---|---|
+| Language | Node |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+| Health Check Path | `/api/health` |
+
+Environment variables:
+
+| Key | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `MONGO_URI` | Atlas `mongodb+srv://…/repolens?…` string |
+| `JWT_SECRET` | ≥ 32 random characters |
+| `CORS_ORIGINS` | The Vercel URL, e.g. `https://repolens-gules-two.vercel.app` (no trailing `/`) |
+| `COOKIE_SECURE` | `true` |
+| `TRUST_PROXY` | Proxy hop count in front of the API (check the `ip` field in the logs) |
+| `GITHUB_TOKEN`, `GEMINI_API_KEY` | Optional |
+
+> Do not use `npm install && npm run build` on Render: with `NODE_ENV=production` dev dependencies (Vite) are skipped, and the API does not need the frontend build. [`render.yaml`](render.yaml) is an alternative Docker-based Blueprint.
+
+**3. Vercel (frontend)** — **Add New → Project**, import the repo, set **Root Directory** to `client` (framework: Vite). No environment variables are needed. Set the `destination` in [`client/vercel.json`](client/vercel.json) to your Render URL.
+
+**4.** Put the Vercel URL in `CORS_ORIGINS` on Render and redeploy. Every push to `main` redeploys both.
+
+### Notes
 
 - Serve the gateway over HTTPS; keep `COOKIE_SECURE=true`.
 - Use an authenticated MongoDB (e.g. Atlas) and restrict its network access to your servers.
