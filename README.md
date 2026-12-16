@@ -26,11 +26,20 @@ Paste a repository URL and get a readable engineering report: stats, languages, 
 
 ## 📸 Screenshots
 
-<!-- Add screenshots here once deployed, for example:
-![Landing page](docs/screenshots/landing.png)
-![Analysis page](docs/screenshots/analysis.png)
--->
-_Screenshots will be added with the live deployment._
+**Landing page** — paste any public GitHub URL
+
+![RepoLens landing page](docs/screenshots/landing.png)
+
+**Analysis overview** — stats, language breakdown and commit activity
+
+![RepoLens analysis overview for facebook/react](docs/screenshots/analysis-overview.png)
+
+<table>
+  <tr>
+    <td width="50%"><b>File explorer</b><br/><img src="docs/screenshots/analysis-files.png" alt="RepoLens file explorer"/></td>
+    <td width="50%"><b>README viewer</b><br/><img src="docs/screenshots/analysis-readme.png" alt="RepoLens README viewer"/></td>
+  </tr>
+</table>
 
 ---
 
